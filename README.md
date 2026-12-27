@@ -16,7 +16,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=fff">
   <img alt="AI SDK" src="https://img.shields.io/badge/AI%20SDK-v7-8b5cf6">
   <img alt="OpenRouter" src="https://img.shields.io/badge/OpenRouter-any%20model-a78bfa">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-163%20passing-3fb950">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-222%20passing-3fb950">
 </p>
 
 <p align="center">
