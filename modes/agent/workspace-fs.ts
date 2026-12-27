@@ -25,6 +25,8 @@ export interface FileStat {
 export interface WorkspaceFS {
   /** Human label for prompts (a path on disk, or a repo name). */
   readonly label: string;
+  /** True when "App.ts" and "app.ts" name the same file. Default false. */
+  readonly caseInsensitive?: boolean;
   resolve(rel: string): string;
   stat(key: string): FileStat | undefined;
   readText(key: string): string;
@@ -37,11 +39,24 @@ export interface WorkspaceFS {
 export const escapeError = (rel: string) =>
   new Error(`Path escapes workspace: ${rel}`);
 
+const swapCase = (s: string): string =>
+  s.replace(/\p{L}/gu, (ch) => (ch === ch.toLowerCase() ? ch.toUpperCase() : ch.toLowerCase()));
+
+/** Probe the disk rather than guess from the platform: macOS can be either. */
+function ignoresCase(dir: string): boolean {
+  const other = swapCase(dir);
+  if (other === dir) return process.platform === "win32";
+  if (!fs.existsSync(dir) || !fs.existsSync(other)) return false;
+  return fs.statSync(dir).ino === fs.statSync(other).ino;
+}
+
 export class DiskFS implements WorkspaceFS {
   private readonly root: string;
+  readonly caseInsensitive: boolean;
 
   constructor(root: string) {
     this.root = path.resolve(root);
+    this.caseInsensitive = ignoresCase(this.root);
   }
 
   get label(): string {

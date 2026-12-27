@@ -91,7 +91,35 @@ export class ToolExecutor {
 
   /** Canonical workspace key, or throw if the path escapes the workspace. */
   private resolveSafe(rel: string): string {
-    return this.fs.resolve(rel);
+    const key = this.fs.resolve(rel);
+    return this.fs.caseInsensitive ? this.oneSpelling(key) : key;
+  }
+
+  /** One key per real file, so two spellings can't be staged side by side. */
+  private oneSpelling(key: string): string {
+    let out = "";
+    for (const part of key ? key.split("/") : []) {
+      out = joinKey(out, this.knownName(out, part) ?? part);
+    }
+    return out;
+  }
+
+  /** How `name` in `dir` is already spelled: on disk first, then in staging. */
+  private knownName(dir: string, name: string): string | undefined {
+    const lower = name.toLowerCase();
+    const same = (n: string) => n.toLowerCase() === lower;
+    if (this.fs.stat(dir)?.isDirectory) {
+      const names = this.fs.readdir(dir).map((e) => e.name);
+      const found = names.includes(name) ? name : names.find(same);
+      if (found !== undefined) return found;
+    }
+    const prefix = dir ? `${dir}/` : "";
+    for (const key of [...this.overlay.keys(), ...this.deleted]) {
+      if (!key.startsWith(prefix)) continue;
+      const next = key.slice(prefix.length).split("/")[0]!;
+      if (same(next)) return next;
+    }
+    return undefined;
   }
 
   private excluded(relPath: string): boolean {
