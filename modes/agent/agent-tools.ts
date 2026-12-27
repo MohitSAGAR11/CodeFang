@@ -2,6 +2,13 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { ToolExecutor } from "./tool-executor";
 
+/** System-prompt guidance for any run that can change files. */
+export const EDIT_GUIDANCE = [
+  "Change existing files with edit_file, copying old_string exactly from what you read.",
+  "Use modify_file only to rewrite most of a file.",
+  "In large files, find the lines with search_files and read just that range with read_file offset and limit.",
+].join("\n");
+
 export interface ToolSetOptions {
   /** create/modify/delete/folder tools. Default true. */
   write?: boolean;
@@ -94,7 +101,7 @@ function buildTools(executor: ToolExecutor) {
 
     modify_file: tool({
       description:
-        "Stage a full-file replacement for an existing file (pending approval).",
+        "Stage a full rewrite of an existing file (pending approval). Prefer edit_file for changes to part of a file.",
       inputSchema: z.object({
         path: z.string(),
         content: z.string().describe("Complete new file contents"),

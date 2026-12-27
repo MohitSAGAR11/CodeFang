@@ -3,7 +3,7 @@ import { stepCountIs, ToolLoopAgent } from "ai";
 import { defaultAgentConfig } from "./types";
 import { ActionTracker } from "./action-tracker";
 import { ToolExecutor } from "./tool-executor";
-import { createAgentTools } from "./agent-tools";
+import { createAgentTools, EDIT_GUIDANCE } from "./agent-tools";
 import { getAgentModel } from "../../ai";
 import { runApprovalFlow } from "./approval";
 import { Spinner } from "../../tui/spinner.ts";
@@ -31,6 +31,7 @@ export async function runAgentMode() {
     instructions: [
       `Workspace root: ${config.codebasePath}`,
       "All mutations are staged until approval.",
+      EDIT_GUIDANCE,
     ].join("\n"),
     tools,
   });

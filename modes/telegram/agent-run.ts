@@ -2,7 +2,7 @@ import { ToolLoopAgent, stepCountIs } from "ai";
 import { getAgentModel } from "../../ai/ai.config.ts";
 import { ActionTracker } from "../agent/action-tracker.ts";
 import { ToolExecutor } from "../agent/tool-executor.ts";
-import { createAgentTools, createReadOnlyTools } from "../agent/agent-tools.ts";
+import { createAgentTools, createReadOnlyTools, EDIT_GUIDANCE } from "../agent/agent-tools.ts";
 import { defaultAgentConfig, type AgentConfig } from "../agent/types.ts";
 import { createWebTools } from "../plan/web-tools.ts";
 import type { Plan, PlanStep } from "../plan/types.ts";
@@ -23,7 +23,9 @@ function agentOptions(config: AgentConfig, maxSteps: number) {
   return {
     model: getAgentModel(),
     stopWhen: stepCountIs(maxSteps),
-    instructions: `Workspace root: ${config.codebasePath}`,
+    instructions: config.tools.allowFileModification
+      ? `Workspace root: ${config.codebasePath}\n${EDIT_GUIDANCE}`
+      : `Workspace root: ${config.codebasePath}`,
   };
 }
 

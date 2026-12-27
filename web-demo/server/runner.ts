@@ -1,6 +1,7 @@
 import { ToolLoopAgent, stepCountIs, type LanguageModel, type ToolSet } from "ai";
 import { ActionTracker } from "../../modes/agent/action-tracker.ts";
 import { ToolExecutor } from "../../modes/agent/tool-executor.ts";
+import { EDIT_GUIDANCE } from "../../modes/agent/agent-tools.ts";
 import { draftPlan } from "../../modes/plan/planner.ts";
 import { stepPrompt } from "../../modes/plan/step-prompt.ts";
 import type { PlanStep } from "../../modes/plan/types.ts";
@@ -75,8 +76,9 @@ const INSTRUCTIONS = {
     "Explore with list_files/search_files/read_file, then answer concisely in Markdown. Cite file paths in backticks.",
   ],
   agent: [
-    "Every create_file / modify_file / delete_file call is staged in an overlay. The visitor reviews a diff before anything is applied.",
-    "Always read a file before modifying it. modify_file takes the COMPLETE new file contents, never a fragment.",
+    "Every create_file / edit_file / modify_file / delete_file call is staged in an overlay. The visitor reviews a diff before anything is applied.",
+    "Always read the lines you are changing before editing them. modify_file takes the COMPLETE new file contents, never a fragment.",
+    EDIT_GUIDANCE,
     "Keep changes small and focused on the task. Match the existing code style.",
     "When you are done, reply with a short Markdown summary: what changed, in which files, and why.",
   ],

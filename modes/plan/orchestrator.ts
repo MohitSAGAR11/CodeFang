@@ -3,7 +3,7 @@ import { ToolLoopAgent, stepCountIs } from "ai";
 import { getAgentModel } from "../../ai/ai.config.ts";
 import { ActionTracker } from "../agent/action-tracker.ts";
 import { ToolExecutor } from "../agent/tool-executor.ts";
-import { createAgentTools } from "../agent/agent-tools.ts";
+import { createAgentTools, EDIT_GUIDANCE } from "../agent/agent-tools.ts";
 import { defaultAgentConfig } from "../agent/types.ts";
 import { runApprovalFlow } from "../agent/approval.ts";
 import { generatePlan } from "./planner.ts";
@@ -68,6 +68,7 @@ export async function runPlanMode(): Promise<void> {
     const agent = new ToolLoopAgent({
       model: getAgentModel(),
       stopWhen: stepCountIs(30),
+      instructions: [`Workspace root: ${config.codebasePath}`, EDIT_GUIDANCE].join("\n"),
       tools,
     });
 

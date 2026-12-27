@@ -129,6 +129,25 @@ describe("web playground API", () => {
     expect(pristine.json.data.content).toBe(samplesSource);
   });
 
+  test("edit_file stages a partial change that lands only on approval", async () => {
+    const h = harness();
+    const s = await newSession(h);
+    const file = `/api/sessions/${s.id}/file?path=src/backoff.ts`;
+    const old_string = "return Math.round(capped + random() * spread);";
+    h.setScript([
+      { tools: [{ name: "edit_file", input: { path: "src/backoff.ts", old_string, new_string: "return capped;" } }] },
+      { text: "done" },
+    ]);
+
+    const events = parseSSE((await call(h, "POST", `/api/sessions/${s.id}/runs`, { mode: "agent", prompt: "x" })).text);
+    expect(events.map((e) => e.event)).toContain("staged");
+    expect(events.find((e) => e.event === "review")!.data.groups[0]).toMatchObject({ added: 1, removed: 1 });
+    expect((await call(h, "GET", file)).json.data.content).toBe(samplesSource);
+
+    await call(h, "POST", `/api/sessions/${s.id}/review`, { decisions: { g0: "approve" } });
+    expect((await call(h, "GET", file)).json.data.content).toBe(samplesSource.replace(old_string, "return capped;"));
+  });
+
   test("rejecting discards the staged change", async () => {
     const h = harness();
     const s = await newSession(h);
