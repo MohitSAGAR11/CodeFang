@@ -8,7 +8,8 @@ import { defaultAgentConfig } from "../agent/types.ts";
 import { runApprovalFlow } from "../agent/approval.ts";
 import { generatePlan } from "./planner.ts";
 import { printPlan, selectSteps } from "./selection.ts";
-import type { Plan, PlanStep } from "./types.ts";
+import type { Plan } from "./types.ts";
+import { stepPrompt } from "./step-prompt.ts";
 import { createWebTools } from "./web-tools.ts";
 import { Spinner } from "../../tui/spinner.ts";
 import { renderAgentStream } from "../../tui/agent-stream.ts";
@@ -20,10 +21,6 @@ import {
   printError,
   printSection,
 } from "../../tui/theme.ts";
-
-function stepPrompt(goal: string, step: PlanStep): string {
-  return [`Goal: ${goal}`, `Step: ${step.title}`, step.description].join("\n");
-}
 
 export async function runPlanMode(): Promise<void> {
   printSection("Plan", "research a goal, pick steps, then execute");
@@ -78,7 +75,7 @@ export async function runPlanMode(): Promise<void> {
     spinner.start("Working on this step…");
 
     try {
-      const r = await agent.stream({ prompt: stepPrompt(plan.goal, step) });
+      const r = await agent.stream({ prompt: stepPrompt(plan, step, tracker) });
       await renderAgentStream(r.fullStream, spinner);
     } catch (err) {
       spinner.stop();

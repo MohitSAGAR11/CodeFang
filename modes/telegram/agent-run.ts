@@ -6,6 +6,7 @@ import { createAgentTools, createReadOnlyTools } from "../agent/agent-tools.ts";
 import { defaultAgentConfig, type AgentConfig } from "../agent/types.ts";
 import { createWebTools } from "../plan/web-tools.ts";
 import type { Plan, PlanStep } from "../plan/types.ts";
+import { stepPrompt } from "../plan/step-prompt.ts";
 import { replyMd } from "./text.ts";
 import { finishOrApprove } from "./approval-session.ts";
 
@@ -86,11 +87,7 @@ export async function runPlanSteps(
     await ctx.reply(`🔧 Executing: *${step.title}*`, {
       parse_mode: "Markdown",
     });
-    const prompt = [
-      `Goal: ${plan.goal}`,
-      `Step: ${step.title}`,
-      step.description,
-    ].join("\n");
+    const prompt = stepPrompt(plan, step, tracker);
     const agent = new ToolLoopAgent({
       ...agentOptions(config, 30),
       tools,

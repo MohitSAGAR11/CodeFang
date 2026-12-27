@@ -2,6 +2,7 @@ import { ToolLoopAgent, stepCountIs, type LanguageModel, type ToolSet } from "ai
 import { ActionTracker } from "../../modes/agent/action-tracker.ts";
 import { ToolExecutor } from "../../modes/agent/tool-executor.ts";
 import { draftPlan } from "../../modes/plan/planner.ts";
+import { stepPrompt } from "../../modes/plan/step-prompt.ts";
 import type { PlanStep } from "../../modes/plan/types.ts";
 import type { StepCaps } from "./config.ts";
 import { buildReviewGroups } from "./review.ts";
@@ -254,7 +255,7 @@ export async function executeRun(session: Session, req: RunRequest, ctx: RunCont
   let total: RunSummary = { steps: 0, hitStepCap: false };
   for (const [i, step] of steps.entries()) {
     ctx.emit("phase", { index: i, total: steps.length, id: step.id, title: step.title });
-    const prompt = [`Goal: ${plan.goal}`, `Step: ${step.title}`, step.description].join("\n");
+    const prompt = stepPrompt(plan, step, tracker);
     const s = await runLoop(prompt, [...base, ...INSTRUCTIONS.agent], tools, ctx.caps.planExecPerStep, ctx, tracker);
     total = addSummary(total, s);
   }
