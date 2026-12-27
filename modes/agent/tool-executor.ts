@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import type { AgentConfig, ActionLog } from "./types";
 import { ActionTracker } from "./action-tracker";
+import { readWindow } from "./read-window";
 import { replaceText } from "./text-edit";
 import { DiskFS, joinKey, type WorkspaceFS } from "./workspace-fs";
 
@@ -145,7 +146,7 @@ export class ToolExecutor {
     return this.fs.readText(key);
   }
 
-  readFile(rel: string): string {
+  readFile(rel: string, offset?: number, limit?: number): string {
     this.assertNotExcluded(rel, "read_file");
     const key = this.resolveSafe(rel);
 
@@ -175,13 +176,14 @@ export class ToolExecutor {
       text = this.fs.readText(key);
     }
 
+    const out = readWindow(text, offset, limit);
     this.tracker.log({
       type: "code_analysis",
       path: key,
-      details: { after: text, toolName: "read_file" },
+      details: { after: out, toolName: "read_file" },
       status: "executed",
     });
-    return text;
+    return out;
   }
 
   createFile(rel: string, content: string): string {

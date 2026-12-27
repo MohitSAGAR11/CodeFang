@@ -60,11 +60,13 @@ function buildTools(executor: ToolExecutor) {
   return {
     read_file: tool({
       description:
-        "Read a text file from the workspace. Use a path relative to the project root.",
+        "Read a text file from the workspace. Use a path relative to the project root. Very long files return the first part only; pass offset and limit to read a range of lines.",
       inputSchema: z.object({
         path: z.string().describe("Relative file path"),
+        offset: z.number().int().min(1).optional().describe("First line to read, starting at 1"),
+        limit: z.number().int().min(1).optional().describe("Number of lines to read"),
       }),
-      execute: async ({ path: p }) => executor.readFile(p),
+      execute: async ({ path: p, offset, limit }) => executor.readFile(p, offset, limit),
     }),
 
     create_file: tool({
