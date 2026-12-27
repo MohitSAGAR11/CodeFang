@@ -39,7 +39,7 @@ pending action. When the run finishes you get a grouped, colour-coded diff and
 decide what lands. Reject, and the staging area is simply thrown away.
 
 ```
-  model calls modify_file ──▶ overlay (RAM) ──▶ you review the diff ──▶ disk
+  model calls edit_file ────▶ overlay (RAM) ──▶ you review the diff ──▶ disk
                                     │
                                     └── reject ──▶ discarded, nothing written
 ```
@@ -114,12 +114,13 @@ Create a `.env` in the project root:
 
 | Tool | Does | Effect |
 | --- | --- | --- |
-| `read_file` | Read one text file — the staged version if one exists | reads |
+| `read_file` | Read one text file, or a line range of it — the staged version if one exists. Long files return the first 1000 lines (less if the lines are long) | reads |
 | `list_files` | List a directory, optionally recursive | reads |
-| `search_files` | Glob match, optional content filter | reads |
+| `search_files` | Glob match; with a content query, the matching lines with line numbers (capped at 100) | reads |
 | `analyze_codebase` | File and directory counts | reads |
 | `list_skills` / `read_skill` | Discover and read `SKILL.md` files | reads |
 | `create_file` | New file | **staged** |
+| `edit_file` | Replace exact text in a file | **staged** |
 | `modify_file` | Full-file replacement | **staged** |
 | `delete_file` | Remove a file | **staged** |
 | `create_folder` | `mkdir -p` on apply | **staged** |
@@ -143,6 +144,22 @@ Which modes get what:
 
 ---
 
+## Edit size
+
+`edit_file` sends only the text that changes; `modify_file` sends the whole file.
+`bun scripts/edit-bench.ts <repo> [rev]` replays a repo's commits both ways, checks that the edits rebuild each
+committed file exactly, and compares the output size (tokens estimated as characters / 4, no model calls).
+
+| History replayed | Edits (one per file per commit) | Median less output per edit | Total |
+| --- | :---: | :---: | :---: |
+| PRism at `de0f4a2`, generated bundle excluded | 194 | 2.9x | 3.7x |
+| This repo at `86637fa` | 37 | 1.0x | 1.6x |
+
+On this repo's short early history, half the edits (19 of 37) were no cheaper than a rewrite.
+This measures the text of the edits only, not a model's behaviour or the tokens of a whole task.
+
+---
+
 ## Safety rails
 
 - **Workspace jail** — every path resolves against the project root; `..` escapes throw.
@@ -161,12 +178,15 @@ Which modes get what:
 bun test
 ```
 
-163 tests, nothing to install — Bun's runner is built in. They concentrate on the
+206 tests, nothing to install — Bun's runner is built in. They concentrate on the
 places where a bug would be expensive rather than chasing coverage percentages:
 
 | Suite | Covers |
 | --- | --- |
 | `modes/agent/tool-executor.test.ts` | workspace jail, exclusion policy, staging, apply, shell approval |
+| `modes/agent/edit-file.test.ts` | `edit_file`: staging and stacking, CRLF files, the errors the model sees |
+| `modes/agent/read-search.test.ts` | line ranges, the long-file first page, matching lines in search |
+| `modes/plan/step-prompt.test.ts` | what one plan step passes on to the next |
 | `modes/agent/review-groups.test.ts` | how pending actions collapse into reviewable diffs |
 | `modes/agent/action-tracker.test.ts` | the action log and approval bookkeeping |
 | `tui/agent-stream.test.ts` | spinner handoff and tool-call rendering |
