@@ -26,19 +26,22 @@ export function matchingLines(content: string, query: string): LineMatch[] {
   const text = content.replace(/\r\n/g, "\n");
   const needle = query.replace(/\r\n/g, "\n");
   const found: LineMatch[] = [];
+  // Report the line the query's text is on, not the one its leading newlines end.
+  const lead = Math.max(0, needle.search(/[^\n]/));
   let line = 1;
   let lineStart = 0;
   let at = text.indexOf(needle);
   while (at !== -1) {
-    for (let nl = text.indexOf("\n", lineStart); nl !== -1 && nl < at; nl = text.indexOf("\n", lineStart)) {
+    const hit = at + lead;
+    for (let nl = text.indexOf("\n", lineStart); nl !== -1 && nl < hit; nl = text.indexOf("\n", lineStart)) {
       line++;
       lineStart = nl + 1;
     }
     const end = text.indexOf("\n", lineStart);
     const whole = text.slice(lineStart, end === -1 ? undefined : end);
-    found.push({ line, text: clipLine(whole, at - lineStart) });
+    found.push({ line, text: clipLine(whole, hit - lineStart) });
     // One entry per line, so resume after it rather than at the next character.
-    at = end === -1 ? -1 : text.indexOf(needle, end + 1);
+    at = end === -1 ? -1 : text.indexOf(needle, end + 1 - lead);
   }
   return found;
 }

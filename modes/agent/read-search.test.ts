@@ -165,3 +165,11 @@ describe("content search cost", () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });
+
+describe("a query that starts with a newline", () => {
+  test("reports the line its text is on", () => {
+    write("a.ts", "x\r\nneedle\r\n\r\nneedle\r\n");
+    expect(setup().searchFiles(".", "*.ts", "\nneedle")).toBe("a.ts:2: needle\na.ts:4: needle");
+    expect(setup().searchFiles(".", "*.ts", "\r\n\r\nneedle")).toBe("a.ts:4: needle");
+  });
+});
