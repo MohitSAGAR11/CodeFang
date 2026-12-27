@@ -95,11 +95,13 @@ export class ToolExecutor {
   }
 
   private excluded(relPath: string): boolean {
-    const norm = this.norm(relPath);
+    // Lower-cased on every system: ".ENV" is ".env" on Windows and macOS.
+    const norm = this.norm(relPath).toLowerCase();
     const segments = norm.split("/");
     const base = segments[segments.length - 1] ?? "";
 
-    for (const pat of this.config.excludePatterns) {
+    for (const raw of this.config.excludePatterns) {
+      const pat = raw.toLowerCase();
       if (pat === "*.log" && base.endsWith(".log")) return true;
       if (pat === ".env*" && base.startsWith(".env")) return true;
       if (pat.includes("*")) continue;

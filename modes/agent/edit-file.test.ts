@@ -180,3 +180,14 @@ describe("edit_file tool", () => {
     expect(Object.keys(createReadOnlyTools(executor))).not.toContain("edit_file");
   });
 });
+
+describe("exclusions ignore letter case", () => {
+  test("read_file and edit_file refuse other spellings of excluded paths", () => {
+    write(".env", "KEY=abc\n");
+    const { executor } = setup();
+    for (const p of [".ENV", ".Env.local", "Node_Modules/x.ts", ".GIT/config", "debug.LOG"]) {
+      expect(() => executor.readFile(p)).toThrow(/excluded/);
+    }
+    expect(() => executor.editFile(".ENV", "KEY=a", "KEY=z")).toThrow(/excluded/);
+  });
+});
