@@ -54,7 +54,9 @@ function resultSummary(name: string, output: unknown): string {
   if (name === "read_file") return `${text.split("\n").length} lines`;
   if (name === "list_files" || name === "search_files") {
     if (text.startsWith("(")) return text;
-    return `${text.split("\n").length} entries`;
+    const lines = text.split("\n");
+    const matches = lines.filter((l) => /^.+?:\d+: /.test(l)).length;
+    return matches ? `${matches} matching lines` : `${lines.length} entries`;
   }
   return clip(text.split("\n")[0] ?? "", 120);
 }

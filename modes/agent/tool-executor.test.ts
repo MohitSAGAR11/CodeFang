@@ -380,7 +380,7 @@ describe("search and listing", () => {
     const { executor } = setup();
     write("a.ts", "needle");
     write("b.ts", "haystack");
-    expect(executor.searchFiles(".", "*.ts", "needle")).toBe("a.ts");
+    expect(executor.searchFiles(".", "*.ts", "needle")).toBe("a.ts:1: needle");
   });
 
   test("reports no matches explicitly", () => {

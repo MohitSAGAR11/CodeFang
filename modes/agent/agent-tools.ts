@@ -131,7 +131,7 @@ function buildTools(executor: ToolExecutor) {
 
     search_files: tool({
       description:
-        'Find files matching a glob pattern (e.g. "*.ts", "**/*.md"). Optional content substring filter.',
+        'Find files matching a glob pattern (e.g. "*.ts", "**/*.md"). With content_contains (case-sensitive substring), returns the matching lines as "path:line: text"; the text after the line number is the line as it is in the file.',
       inputSchema: z.object({
         root: z.string().describe("Directory to search, relative to root"),
         pattern: z

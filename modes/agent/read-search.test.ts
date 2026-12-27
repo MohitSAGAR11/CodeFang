@@ -93,3 +93,56 @@ describe("read_file ranges", () => {
     expect(() => executor.readFile("a.txt", 1.5)).toThrow(/offset/);
   });
 });
+
+describe("search_files with a content query", () => {
+  test("shows the matching lines with their numbers", () => {
+    write("a.ts", "const x = 1;\r\nfunction needle() {}\r\n// needle again\r\n");
+    write("b.ts", "nothing\n");
+    expect(setup().searchFiles(".", "*.ts", "needle")).toBe(
+      "a.ts:2: function needle() {}\na.ts:3: // needle again",
+    );
+  });
+
+  test("searches what is staged, not what is on disk", () => {
+    write("a.ts", "old needle\n");
+    write("gone.ts", "needle\n");
+    const executor = setup();
+    executor.editFile("a.ts", "old needle", "intro\nnew needle");
+    executor.deleteFile("gone.ts");
+    executor.createFile("sub/new.ts", "needle too\n");
+    expect(executor.searchFiles(".", "*.ts", "needle")).toBe(
+      "a.ts:2: new needle\nsub/new.ts:1: needle too",
+    );
+    expect(executor.searchFiles("sub", "*.ts", "needle")).toBe("sub/new.ts:1: needle too");
+    expect(executor.searchFiles(".", "*.ts")).toBe("a.ts\nsub/new.ts");
+  });
+
+  test("a query spanning lines reports the line it starts on", () => {
+    write("a.ts", "a\r\nfoo\r\nbar\r\n");
+    expect(setup().searchFiles(".", "*.ts", "foo\nbar")).toBe("a.ts:2: foo");
+  });
+
+  test("a single file as root is filtered too", () => {
+    write("a.ts", "hay\nneedle\n");
+    const executor = setup();
+    expect(executor.searchFiles("a.ts", "*", "needle")).toBe("a.ts:2: needle");
+    expect(executor.searchFiles("a.ts", "*", "absent")).toBe("(no matches)");
+  });
+
+  test("caps matches per file and in total, and still names the other files", () => {
+    for (let i = 10; i < 25; i++) write(`f${i}.ts`, "needle\n".repeat(30));
+    const out = setup().searchFiles(".", "*.ts", "needle").split("\n");
+    expect(out.filter((l) => /^f\d+\.ts:\d+: /.test(l))).toHaveLength(100);
+    expect(out.filter((l) => /^f10\.ts:\d+: /.test(l))).toHaveLength(10);
+    expect(out).toContain("f10.ts: 20 more matches");
+    expect(out).toContain("f24.ts: 30 more matches");
+  });
+
+  test("a very long line is clipped around the match", () => {
+    write("min.js", `${"a".repeat(5000)}needle${"b".repeat(5000)}`);
+    const out = setup().searchFiles(".", "*.js", "needle");
+    expect(out).toContain("needle");
+    expect(out).toContain("[line clipped]");
+    expect(out.length).toBeLessThan(300);
+  });
+});

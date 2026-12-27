@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import type { AgentConfig, ActionLog } from "./types";
 import { ActionTracker } from "./action-tracker";
 import { readWindow } from "./read-window";
+import { formatMatches, matchingLines, type FileMatches } from "./search-lines";
 import { replaceText } from "./text-edit";
 import { DiskFS, joinKey, type WorkspaceFS } from "./workspace-fs";
 
@@ -330,6 +331,47 @@ export class ToolExecutor {
     return out || "(empty)";
   }
 
+  /** Files under `root` as the agent sees them: disk, plus staged, minus deleted. */
+  private effectiveFiles(root: string, rootIsDir: boolean): string[] {
+    const found = new Set<string>();
+    const walk = (dir: string) => {
+      for (const ent of this.fs.readdir(dir)) {
+        const relP = joinKey(dir, ent.name);
+        if (this.excluded(relP)) continue;
+        if (ent.isDirectory) walk(relP);
+        else found.add(relP);
+      }
+    };
+    if (rootIsDir) walk(root);
+    else found.add(root);
+    for (const key of this.overlay.keys()) {
+      if (!root || key === root || key.startsWith(`${root}/`)) found.add(key);
+    }
+    return [...found].filter((key) => !this.deleted.has(key)).sort();
+  }
+
+  /** Text to search, or undefined for binary-looking and oversized files. */
+  private searchableText(key: string): string | undefined {
+    if (!isProbablyTextFile(key)) return undefined;
+    const staged = this.overlay.get(key);
+    const size = staged === undefined
+      ? (this.fs.stat(key)?.size ?? 0)
+      : Buffer.byteLength(staged, "utf8");
+    if (size > this.config.maxFileSizeToRead) return undefined;
+    return staged ?? this.fs.readText(key);
+  }
+
+  private contentMatches(files: string[], query: string): string {
+    const hits: FileMatches[] = [];
+    for (const path of files) {
+      const text = this.searchableText(path);
+      if (text === undefined) continue;
+      const matches = matchingLines(text, query);
+      if (matches.length) hits.push({ path, matches });
+    }
+    return formatMatches(hits);
+  }
+
   searchFiles(
     rootRel: string,
     globPattern: string,
@@ -338,33 +380,18 @@ export class ToolExecutor {
     this.assertNotExcluded(rootRel, "search_files");
     const rootKey = this.resolveSafe(rootRel);
     const st = this.fs.stat(rootKey);
-    if (!st) throw new Error(`search_files: root not found: ${rootRel}`);
+    const stagedUnder = [...this.overlay.keys()].some((k) => k.startsWith(`${rootKey}/`) || k === rootKey);
+    if (!st && !stagedUnder) throw new Error(`search_files: root not found: ${rootRel}`);
 
-    const results: string[] = [];
     const glob = globPattern.replace(/\\/g, "/");
-    const matches = (p: string) => globMatch(glob, p);
+    const isFileRoot = st ? !st.isDirectory : this.overlay.has(rootKey);
+    let files = this.effectiveFiles(rootKey, st?.isDirectory === true);
+    // A file named as the root is searched whatever the pattern says.
+    if (!isFileRoot) {
+      files = files.filter((p) => globMatch(glob, p) || globMatch(glob, path.posix.basename(p)));
+    }
 
-    const walk = (dir: string) => {
-      for (const ent of this.fs.readdir(dir)) {
-        const relP = joinKey(dir, ent.name);
-        if (this.excluded(relP)) continue;
-        if (ent.isDirectory) walk(relP);
-        else if (matches(relP) || matches(ent.name)) {
-          if (contentQuery) {
-            if (!isProbablyTextFile(relP)) continue;
-            const size = this.fs.stat(relP)?.size ?? 0;
-            if (size > this.config.maxFileSizeToRead) continue;
-            if (!this.fs.readText(relP).includes(contentQuery)) continue;
-          }
-          results.push(relP);
-        }
-      }
-    };
-
-    if (st.isDirectory) walk(rootKey);
-    else results.push(rootKey);
-
-    const out = [...new Set(results)].sort().join("\n");
+    const out = contentQuery ? this.contentMatches(files, contentQuery) : files.join("\n");
     this.tracker.log({
       type: "code_analysis",
       path: rootKey,
