@@ -101,7 +101,7 @@ function buildTools(executor: ToolExecutor) {
 
     modify_file: tool({
       description:
-        "Stage a full rewrite of an existing file (pending approval). Prefer edit_file for changes to part of a file.",
+        "Stage a full rewrite of an existing file (pending approval). Prefer edit_file for changes to part of a file. Refused for files too long to read in one go.",
       inputSchema: z.object({
         path: z.string(),
         content: z.string().describe("Complete new file contents"),

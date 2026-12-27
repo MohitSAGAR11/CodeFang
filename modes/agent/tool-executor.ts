@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import type { AgentConfig, ActionLog } from "./types";
 import { ActionTracker } from "./action-tracker";
-import { readWindow } from "./read-window";
+import { exceedsReadCap, readWindow } from "./read-window";
 import { formatMatches, matchingLines, type FileMatches } from "./search-lines";
 import { replaceText } from "./text-edit";
 import { DiskFS, joinKey, type WorkspaceFS } from "./workspace-fs";
@@ -216,6 +216,12 @@ export class ToolExecutor {
     const before = this.getEffectiveText(rel);
     if (before === undefined)
       throw new Error(`modify_file: file not found: ${rel}`);
+    // The model has not seen all of such a file, so a rewrite would cut it off.
+    if (Buffer.byteLength(before, "utf8") > this.config.maxFileSizeToRead || exceedsReadCap(before)) {
+      throw new Error(
+        `modify_file: ${rel} is too long to read in one go. Change it with edit_file, or use delete_file then create_file to replace all of it.`,
+      );
+    }
     const key = this.resolveSafe(rel);
     this.assertWithinWriteCaps(key, content);
     this.overlay.set(key, content);

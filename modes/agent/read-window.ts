@@ -24,6 +24,12 @@ function cappedCount(lines: string[]): number {
   return count;
 }
 
+/** Whether a read without a range would show only the start of `text`. */
+export function exceedsReadCap(text: string): boolean {
+  const lines = text.split(/(?<=\n)/);
+  return cappedCount(lines) < lines.length;
+}
+
 export function readWindow(text: string, offset?: number, limit?: number): string {
   assertPositive(offset, "offset");
   assertPositive(limit, "limit");

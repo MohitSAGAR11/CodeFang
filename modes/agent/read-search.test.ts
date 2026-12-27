@@ -187,3 +187,34 @@ describe("content search stays inside the policy", () => {
     expect(executor.searchFiles(".", "*", "SECRET_TOKEN")).toBe("(no matches)");
   });
 });
+
+describe("modify_file and files too long to read in one go", () => {
+  for (const [name, content] of [
+    ["too many lines", numbered(2500)],
+    ["too many characters", `${"x".repeat(1000)}\n`.repeat(100)],
+    ["over the size limit", "y".repeat(1024 * 1024 + 1)],
+  ] as const) {
+    test(`refuses a rewrite: ${name}`, () => {
+      write("big.txt", content);
+      const executor = setup();
+      expect(() => executor.modifyFile("big.txt", "line 1\n")).toThrow(/edit_file.*delete_file.*create_file/);
+      expect(executor.getEffectiveText("big.txt")).toBe(content);
+    });
+  }
+
+  test("delete_file then create_file still rewrites it", () => {
+    write("big.txt", numbered(2500));
+    const executor = setup();
+    executor.deleteFile("big.txt");
+    executor.createFile("big.txt", "new\n");
+    expect(executor.readFile("big.txt")).toBe("new\n");
+  });
+
+  test("a file that reads whole can still be rewritten", () => {
+    write("ok.txt", numbered(1000));
+    write("min.js", "z".repeat(60_000));
+    const executor = setup();
+    executor.modifyFile("ok.txt", "new\n");
+    executor.modifyFile("min.js", "new\n");
+  });
+});
