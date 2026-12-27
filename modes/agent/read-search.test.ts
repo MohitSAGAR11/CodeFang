@@ -173,3 +173,17 @@ describe("a query that starts with a newline", () => {
     expect(setup().searchFiles(".", "*.ts", "\r\n\r\nneedle")).toBe("a.ts:4: needle");
   });
 });
+
+describe("content search stays inside the policy", () => {
+  test("never matches .env, excluded folders or oversized files, on disk or staged", () => {
+    fs.mkdirSync(path.join(ws, "node_modules"));
+    write(".env", "SECRET_TOKEN\n");
+    write("node_modules/x.ts", "SECRET_TOKEN\n");
+    write("big.ts", "SECRET_TOKEN\n".padEnd(2000, "x"));
+    const config = { ...defaultAgentConfig(), codebasePath: ws, maxFileSizeToRead: 1000 };
+    const executor = new ToolExecutor(new ActionTracker(), config);
+    expect(executor.searchFiles(".", "*", "SECRET_TOKEN")).toBe("(no matches)");
+    executor.createFile("staged.ts", "SECRET_TOKEN\n".padEnd(2000, "x"));
+    expect(executor.searchFiles(".", "*", "SECRET_TOKEN")).toBe("(no matches)");
+  });
+});
