@@ -116,6 +116,13 @@ describe("edit_file line endings", () => {
     expect(executor.readFile("w.ts")).toBe("a\r\nb\r\nc\r\n");
   });
 
+  test("old_string that starts with a newline is one match in a CRLF file", () => {
+    write("w.ts", "a\r\nfoo\r\n");
+    const { executor } = setup();
+    executor.editFile("w.ts", "\nfoo", "\nbar");
+    expect(executor.readFile("w.ts")).toBe("a\r\nbar\r\n");
+  });
+
   test("mixed endings outside the edit are left as they were", () => {
     write("m.ts", "a\r\nb\nc\r\n");
     const { executor } = setup();

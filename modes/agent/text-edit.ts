@@ -25,7 +25,11 @@ function findAll(text: string, pattern: RegExp): RegExpExecArray[] {
   const found: RegExpExecArray[] = [];
   pattern.lastIndex = 0;
   for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-    found.push(m);
+    // Starting on the "\n" of a matched "\r\n" is the same place, not a second one.
+    const last = found[found.length - 1];
+    if (!(text[m.index] === "\n" && last?.index === m.index - 1 && text[m.index - 1] === "\r")) {
+      found.push(m);
+    }
     pattern.lastIndex = m.index + 1;
   }
   return found;
