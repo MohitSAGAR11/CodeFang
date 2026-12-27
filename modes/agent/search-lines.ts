@@ -28,15 +28,17 @@ export function matchingLines(content: string, query: string): LineMatch[] {
   const found: LineMatch[] = [];
   let line = 1;
   let lineStart = 0;
-  for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) {
+  let at = text.indexOf(needle);
+  while (at !== -1) {
     for (let nl = text.indexOf("\n", lineStart); nl !== -1 && nl < at; nl = text.indexOf("\n", lineStart)) {
       line++;
       lineStart = nl + 1;
     }
-    if (found[found.length - 1]?.line === line) continue;
     const end = text.indexOf("\n", lineStart);
     const whole = text.slice(lineStart, end === -1 ? undefined : end);
     found.push({ line, text: clipLine(whole, at - lineStart) });
+    // One entry per line, so resume after it rather than at the next character.
+    at = end === -1 ? -1 : text.indexOf(needle, end + 1);
   }
   return found;
 }

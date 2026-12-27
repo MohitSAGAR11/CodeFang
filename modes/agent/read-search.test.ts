@@ -156,3 +156,12 @@ describe("search_files in a folder that exists only in staging", () => {
     expect(executor.searchFiles("sub", "*.md")).toBe("(no matches)");
   });
 });
+
+describe("content search cost", () => {
+  test("a long one-line file full of matches is scanned once", () => {
+    write("min.js", "a;".repeat(256 * 1024));
+    const started = performance.now();
+    expect(setup().searchFiles(".", "*.js", "a")).toStartWith("min.js:1: a;a;");
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
