@@ -34,7 +34,7 @@ export interface RunSummary {
   outputTokens?: number;
 }
 
-const MUTATING = new Set(["create_file", "modify_file", "delete_file", "create_folder"]);
+const MUTATING = new Set(["create_file", "edit_file", "modify_file", "delete_file", "create_folder"]);
 const MAX_PREVIEW = 96;
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

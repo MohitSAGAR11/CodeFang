@@ -27,6 +27,7 @@ export function createAgentTools(
     search_files,
     analyze_codebase,
     create_file,
+    edit_file,
     modify_file,
     delete_file,
     create_folder,
@@ -39,7 +40,9 @@ export function createAgentTools(
     list_files,
     search_files,
     analyze_codebase,
-    ...(write ? { create_file, modify_file, delete_file, create_folder } : {}),
+    ...(write
+      ? { create_file, edit_file, modify_file, delete_file, create_folder }
+      : {}),
     ...(shell ? { execute_shell } : {}),
     ...(skills ? { list_skills, read_skill } : {}),
   };
@@ -72,6 +75,19 @@ function buildTools(executor: ToolExecutor) {
         content: z.string(),
       }),
       execute: async ({ path: p, content }) => executor.createFile(p, content),
+    }),
+
+    edit_file: tool({
+      description:
+        "Stage a change to part of an existing file (pending approval): replaces old_string with new_string. old_string must be copied exactly from the file and match once, unless replace_all is set.",
+      inputSchema: z.object({
+        path: z.string(),
+        old_string: z.string().describe("Exact text to replace"),
+        new_string: z.string().describe("Replacement text"),
+        replace_all: z.boolean().optional().describe("Replace every match"),
+      }),
+      execute: async ({ path: p, old_string, new_string, replace_all }) =>
+        executor.editFile(p, old_string, new_string, replace_all),
     }),
 
     modify_file: tool({

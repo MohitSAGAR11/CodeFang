@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import type { AgentConfig, ActionLog } from "./types";
 import { ActionTracker } from "./action-tracker";
+import { replaceText } from "./text-edit";
 import { DiskFS, joinKey, type WorkspaceFS } from "./workspace-fs";
 
 const TEXT_EXT = new Set([
@@ -220,6 +221,45 @@ export class ToolExecutor {
       status: "pending",
     });
     return `Staged update: ${key}`;
+  }
+
+  /** The staged or on-disk text `edit_file` works on. */
+  private editableText(rel: string): string {
+    const key = this.resolveSafe(rel);
+    if (this.deleted.has(key)) {
+      throw new Error(`edit_file: ${rel} is staged for deletion. Use create_file to replace it.`);
+    }
+    const size = this.overlay.has(key) ? 0 : (this.fs.stat(key)?.size ?? 0);
+    if (size > this.config.maxFileSizeToRead) {
+      throw new Error(`edit_file: file too large: ${rel}`);
+    }
+    const text = this.getEffectiveText(rel);
+    if (text === undefined) {
+      throw new Error(`edit_file: file not found: ${rel}. Use create_file for a new file.`);
+    }
+    // Invalid bytes decode to U+FFFD; writing that back would damage the file.
+    if (text.includes("\uFFFD")) {
+      throw new Error(`edit_file: ${rel} is not valid UTF-8 text`);
+    }
+    return text;
+  }
+
+  editFile(rel: string, oldString: string, newString: string, replaceAll = false): string {
+    if (!this.config.tools.allowFileModification)
+      throw new Error("File modification disabled");
+    this.assertNotExcluded(rel, "edit_file");
+    const key = this.resolveSafe(rel);
+    const before = this.editableText(rel);
+    const { text, count } = replaceText(before, oldString, newString, replaceAll, rel);
+    this.assertWithinWriteCaps(key, text);
+    this.overlay.set(key, text);
+    this.tracker.log({
+      type: "file_modify",
+      path: key,
+      details: { before, after: text, toolName: "edit_file" },
+      status: "pending",
+    });
+    return `Staged edit: ${key} (${count} replacement${count === 1 ? "" : "s"})`;
   }
 
   deleteFile(rel: string): string {
