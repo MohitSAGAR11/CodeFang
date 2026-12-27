@@ -334,7 +334,7 @@ export class ToolExecutor {
   }
 
   /** Files under `root` as the agent sees them: disk, plus staged, minus deleted. */
-  private effectiveFiles(root: string, rootIsDir: boolean): string[] {
+  private effectiveFiles(root: string): string[] {
     const found = new Set<string>();
     const walk = (dir: string) => {
       for (const ent of this.fs.readdir(dir)) {
@@ -344,8 +344,10 @@ export class ToolExecutor {
         else found.add(relP);
       }
     };
-    if (rootIsDir) walk(root);
-    else found.add(root);
+    // A root that exists only in staging has nothing on disk to walk.
+    const onDisk = this.fs.stat(root);
+    if (onDisk?.isDirectory) walk(root);
+    else if (onDisk) found.add(root);
     for (const key of this.overlay.keys()) {
       if (!root || key === root || key.startsWith(`${root}/`)) found.add(key);
     }
@@ -387,7 +389,7 @@ export class ToolExecutor {
 
     const glob = globPattern.replace(/\\/g, "/");
     const isFileRoot = st ? !st.isDirectory : this.overlay.has(rootKey);
-    let files = this.effectiveFiles(rootKey, st?.isDirectory === true);
+    let files = this.effectiveFiles(rootKey);
     // A file named as the root is searched whatever the pattern says.
     if (!isFileRoot) {
       files = files.filter((p) => globMatch(glob, p) || globMatch(glob, path.posix.basename(p)));

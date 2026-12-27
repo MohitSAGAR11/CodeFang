@@ -146,3 +146,13 @@ describe("search_files with a content query", () => {
     expect(out.length).toBeLessThan(300);
   });
 });
+
+describe("search_files in a folder that exists only in staging", () => {
+  test("lists and searches the files in it", () => {
+    const executor = setup();
+    executor.createFile("sub/deep/new.ts", "needle\n");
+    expect(executor.searchFiles("sub", "*")).toBe("sub/deep/new.ts");
+    expect(executor.searchFiles("sub", "*", "needle")).toBe("sub/deep/new.ts:1: needle");
+    expect(executor.searchFiles("sub", "*.md")).toBe("(no matches)");
+  });
+});
