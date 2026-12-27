@@ -191,3 +191,23 @@ describe("exclusions ignore letter case", () => {
     expect(() => executor.editFile(".ENV", "KEY=a", "KEY=z")).toThrow(/excluded/);
   });
 });
+
+describe("edit_file checks the size before building the result", () => {
+  test("refuses a replace_all far larger than a string can be", () => {
+    write("a.ts", "e".repeat(3000));
+    const { executor } = setup({ maxWriteBytes: 200 * 1024 });
+    expect(() => executor.editFile("a.ts", "e", "z".repeat(1_000_000), true)).toThrow(
+      "Write too large: a.ts (3000000000 bytes)",
+    );
+  });
+
+  test("counts bytes and CRLF exactly at the limit", () => {
+    write("w.ts", "a\r\na\r\n");
+    const result = "é\r\nb\r\né\r\nb\r\n";
+    const bytes = Buffer.byteLength(result);
+    expect(() => setup({ maxWriteBytes: bytes - 1 }).executor.editFile("w.ts", "a", "é\nb", true)).toThrow(`(${bytes} bytes)`);
+    const { executor } = setup({ maxWriteBytes: bytes, maxOverlayBytes: bytes });
+    executor.editFile("w.ts", "a", "é\nb", true);
+    expect(executor.readFile("w.ts")).toBe(result);
+  });
+});

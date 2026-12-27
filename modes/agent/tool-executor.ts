@@ -120,8 +120,8 @@ export class ToolExecutor {
   }
 
   /** Optional per-write and whole-overlay caps (set by the web playground). */
-  private assertWithinWriteCaps(key: string, content: string): void {
-    const size = Buffer.byteLength(content, "utf8");
+  private assertWithinWriteCaps(key: string, content: string | number): void {
+    const size = typeof content === "number" ? content : Buffer.byteLength(content, "utf8");
     const { maxWriteBytes, maxOverlayBytes } = this.config;
     if (maxWriteBytes !== undefined && size > maxWriteBytes) {
       throw new Error(`Write too large: ${key} (${size} bytes)`);
@@ -261,8 +261,9 @@ export class ToolExecutor {
     this.assertNotExcluded(rel, "edit_file");
     const key = this.resolveSafe(rel);
     const before = this.editableText(rel);
-    const { text, count } = replaceText(before, oldString, newString, replaceAll, rel);
-    this.assertWithinWriteCaps(key, text);
+    const { text, count } = replaceText(before, oldString, newString, replaceAll, rel, (bytes) =>
+      this.assertWithinWriteCaps(key, bytes),
+    );
     this.overlay.set(key, text);
     this.tracker.log({
       type: "file_modify",

@@ -35,6 +35,16 @@ function findAll(text: string, pattern: RegExp): RegExpExecArray[] {
   return found;
 }
 
+/** UTF-8 size of `text` with every match replaced by `to`, without building it. */
+function resultBytes(text: string, matches: RegExpExecArray[], to: string, fileEol: string): number {
+  const plain = Buffer.byteLength(to, "utf8");
+  const newlines = to.split("\n").length - 1;
+  return matches.reduce((total, m) => {
+    const added = plain + (eolFor(m[0], fileEol) === "\r\n" ? newlines : 0);
+    return total + added - Buffer.byteLength(m[0], "utf8");
+  }, Buffer.byteLength(text, "utf8"));
+}
+
 const lineOf = (text: string, index: number): number =>
   text.slice(0, index).split("\n").length;
 
@@ -44,6 +54,8 @@ export function replaceText(
   newString: string,
   replaceAll: boolean,
   file: string,
+  /** Told the result's size in bytes before it is built; throws to refuse it. */
+  checkSize: (bytes: number) => void = () => {},
 ): { text: string; count: number } {
   const fail = (why: string) => new Error(`edit_file: ${why}`);
   if (!oldString) {
@@ -67,6 +79,7 @@ export function replaceText(
   }
 
   const fileEol = dominantEol(text);
+  checkSize(resultBytes(text, matches, to, fileEol));
   let out = "";
   let end = 0;
   for (const m of matches) {
