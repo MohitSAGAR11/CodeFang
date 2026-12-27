@@ -4,6 +4,8 @@ import path from "node:path";
 export interface DirEntry {
   name: string;
   isDirectory: boolean;
+  /** A symbolic link or junction. It never counts as a directory. */
+  isLink?: boolean;
 }
 
 export interface FileStat {
@@ -28,6 +30,8 @@ export interface WorkspaceFS {
   /** True when "App.ts" and "app.ts" name the same file. Default false. */
   readonly caseInsensitive?: boolean;
   resolve(rel: string): string;
+  /** Where a key leads once links are followed, or undefined if that is outside. Absent when there are no links. */
+  follow?(key: string): string | undefined;
   stat(key: string): FileStat | undefined;
   readText(key: string): string;
   readdir(key: string): DirEntry[];
@@ -50,6 +54,24 @@ function ignoresCase(dir: string): boolean {
   return fs.statSync(dir).ino === fs.statSync(other).ino;
 }
 
+/** The key of an absolute path relative to `root`, or undefined if it is not under it. */
+export function keyUnder(root: string, abs: string): string | undefined {
+  const rel = path.relative(root, abs);
+  // "..data" is a normal name, so look for the whole segment.
+  const leaves = rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+  return leaves ? undefined : rel.split(path.sep).join("/");
+}
+
+/** Also true for a broken link, which `existsSync` calls missing. */
+function isThere(abs: string): boolean {
+  try {
+    fs.lstatSync(abs);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class DiskFS implements WorkspaceFS {
   private readonly root: string;
   readonly caseInsensitive: boolean;
@@ -69,12 +91,25 @@ export class DiskFS implements WorkspaceFS {
   }
 
   resolve(rel: string): string {
-    const abs = path.resolve(this.root, rel);
-    const relCheck = path.relative(this.root, abs);
-    if (relCheck.startsWith("..") || path.isAbsolute(relCheck)) {
-      throw escapeError(rel);
+    const key = keyUnder(this.root, path.resolve(this.root, rel));
+    if (key === undefined || this.follow(key) === undefined) throw escapeError(rel);
+    return key;
+  }
+
+  follow(key: string): string | undefined {
+    const missing: string[] = [];
+    let at = this.abs(key);
+    // A new file has no real path yet, so follow its nearest existing folder.
+    while (!isThere(at)) {
+      if (at === this.root) return key;
+      missing.unshift(path.basename(at));
+      at = path.dirname(at);
     }
-    return relCheck.split(path.sep).join("/");
+    try {
+      return keyUnder(fs.realpathSync.native(this.root), path.join(fs.realpathSync.native(at), ...missing));
+    } catch {
+      return undefined; // a broken link: writing to it would create whatever it points to
+    }
   }
 
   stat(key: string): FileStat | undefined {
@@ -91,7 +126,7 @@ export class DiskFS implements WorkspaceFS {
   readdir(key: string): DirEntry[] {
     return fs
       .readdirSync(this.abs(key), { withFileTypes: true })
-      .map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
+      .map((e) => ({ name: e.name, isDirectory: e.isDirectory(), isLink: e.isSymbolicLink() }));
   }
 
   writeText(key: string, content: string): void {

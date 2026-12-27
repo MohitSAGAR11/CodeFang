@@ -16,7 +16,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=fff">
   <img alt="AI SDK" src="https://img.shields.io/badge/AI%20SDK-v7-8b5cf6">
   <img alt="OpenRouter" src="https://img.shields.io/badge/OpenRouter-any%20model-a78bfa">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-222%20passing-3fb950">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-231%20passing-3fb950">
 </p>
 
 <p align="center">
@@ -162,8 +162,8 @@ This measures the text of the edits only, not a model's behaviour or the tokens 
 
 ## Safety rails
 
-- **Workspace jail** — every path resolves against the project root; `..` escapes throw.
-- **Exclusions** — `node_modules`, `.git`, `dist`, `build`, `.next`, `*.log`, and `.env*` are invisible to every tool, in any letter case.
+- **Workspace jail** — every path resolves against the project root; `..` and links that lead outside throw.
+- **Exclusions** — `node_modules`, `.git`, `dist`, `build`, `.next`, `*.log`, and `.env*` are invisible to every tool, in any letter case and through any link.
 - **Read cap** — files over 1 MB are refused.
 - **One file, one diff** — on a case-insensitive disk, `App.ts` and `app.ts` are staged as the same file.
 - **Nothing is written early** — creates, edits, deletes and folders live in RAM until approved.
@@ -179,12 +179,13 @@ This measures the text of the edits only, not a model's behaviour or the tokens 
 bun test
 ```
 
-222 tests, nothing to install — Bun's runner is built in. They concentrate on the
+231 tests, nothing to install — Bun's runner is built in. They concentrate on the
 places where a bug would be expensive rather than chasing coverage percentages:
 
 | Suite | Covers |
 | --- | --- |
 | `modes/agent/tool-executor.test.ts` | workspace jail, exclusion policy, staging, apply, shell approval |
+| `modes/agent/links.test.ts` | symbolic links: never out of the workspace, never to an excluded path |
 | `modes/agent/edit-file.test.ts` | `edit_file`: staging and stacking, CRLF files, the errors the model sees |
 | `modes/agent/read-search.test.ts` | line ranges, the long-file first page, matching lines in search |
 | `modes/plan/step-prompt.test.ts` | what one plan step passes on to the next |

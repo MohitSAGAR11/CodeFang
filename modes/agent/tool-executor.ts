@@ -7,7 +7,7 @@ import { ActionTracker } from "./action-tracker";
 import { exceedsReadCap, readWindow } from "./read-window";
 import { formatMatches, matchingLines, type FileMatches } from "./search-lines";
 import { replaceText } from "./text-edit";
-import { DiskFS, joinKey, type WorkspaceFS } from "./workspace-fs";
+import { DiskFS, joinKey, keyUnder, type WorkspaceFS } from "./workspace-fs";
 
 const TEXT_EXT = new Set([
   ".ts",
@@ -139,10 +139,19 @@ export class ToolExecutor {
     return false;
   }
 
+  /** Excluded itself, or a link to something excluded or outside the workspace. */
+  private hidden(key: string, isLink: boolean | undefined): boolean {
+    if (this.excluded(key)) return true;
+    if (!isLink || !this.fs.follow) return false;
+    const target = this.fs.follow(key);
+    return target === undefined || this.excluded(target);
+  }
+
   private assertNotExcluded(rel: string, op: string): void {
     // Check the canonical key too: "dir\.env" or " .env" resolve to an
     // excluded path even though the raw string doesn't look like one.
-    if (this.excluded(rel) || this.excluded(this.resolveSafe(rel))) {
+    // Any folder on the way may be a link, so always follow it.
+    if (this.excluded(rel) || this.hidden(this.resolveSafe(rel), true)) {
       throw new Error(`${op}: path is excluded by policy: ${rel}`);
     }
   }
@@ -345,7 +354,7 @@ export class ToolExecutor {
     const walk = (dir: string, prefix: string) => {
       for (const ent of this.fs.readdir(dir)) {
         const childKey = joinKey(dir, ent.name);
-        if (this.excluded(childKey)) continue;
+        if (this.hidden(childKey, ent.isLink)) continue;
         if (ent.isDirectory) {
           lines.push(`${prefix}${ent.name}/`);
           if (recursive) walk(childKey, `${prefix}${ent.name}/`);
@@ -374,9 +383,10 @@ export class ToolExecutor {
     const walk = (dir: string) => {
       for (const ent of this.fs.readdir(dir)) {
         const relP = joinKey(dir, ent.name);
-        if (this.excluded(relP)) continue;
+        if (this.hidden(relP, ent.isLink)) continue;
         if (ent.isDirectory) walk(relP);
-        else found.add(relP);
+        // What a linked folder holds is found where it really is.
+        else if (!ent.isLink || this.isBaseFile(relP)) found.add(relP);
       }
     };
     // A root that exists only in staging has nothing on disk to walk.
@@ -441,6 +451,7 @@ export class ToolExecutor {
   }
 
   analyzeCodebase(rootRel: string): string {
+    this.assertNotExcluded(rootRel, "analyze_codebase");
     const rootKey = this.resolveSafe(rootRel);
     const st = this.fs.stat(rootKey);
     if (!st) throw new Error(`analyze_codebase: not found: ${rootRel}`);
@@ -450,7 +461,7 @@ export class ToolExecutor {
     const walk = (dir: string) => {
       for (const ent of this.fs.readdir(dir)) {
         const relP = joinKey(dir, ent.name);
-        if (this.excluded(relP)) continue;
+        if (this.hidden(relP, ent.isLink)) continue;
         if (ent.isDirectory) {
           dirs++;
           walk(relP);
@@ -526,16 +537,22 @@ export class ToolExecutor {
     return out || "(none)";
   }
 
+  /** Links in the user's own skill folders are theirs. A skill that came with the project must stay in its folder. */
+  private isSkillPath(abs: string): boolean {
+    const within = (dirs: string[], p: string) => dirs.some((dir) => keyUnder(dir, p) !== undefined);
+    const roots = this.skillRoots().map((root) => path.resolve(root));
+    if (!within(roots, abs)) return false;
+    if (keyUnder(path.resolve(this.config.codebasePath), abs) === undefined) return true;
+    const realRoots = roots.filter((root) => fs.existsSync(root)).map((root) => fs.realpathSync.native(root));
+    return within(realRoots, fs.realpathSync.native(abs));
+  }
+
   readSkill(skillPath: string): string {
     this.assertSkillsAllowed();
     const abs = path.isAbsolute(skillPath)
       ? path.normalize(skillPath)
       : path.normalize(path.resolve(this.config.codebasePath, skillPath));
-    const allowed = this.skillRoots().some((root) => {
-      const r = path.resolve(root);
-      return abs === r || abs.startsWith(r + path.sep);
-    });
-    if (!allowed) throw new Error("read_skill: outside skill roots");
+    if (!this.isSkillPath(abs)) throw new Error("read_skill: outside skill roots");
     const text = fs.readFileSync(abs, "utf8");
     this.tracker.log({
       type: "code_analysis",
