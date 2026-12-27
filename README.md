@@ -121,7 +121,7 @@ Create a `.env` in the project root:
 | `list_skills` / `read_skill` | Discover and read `SKILL.md` files | reads |
 | `create_file` | New file | **staged** |
 | `edit_file` | Replace exact text in a file | **staged** |
-| `modify_file` | Full-file replacement | **staged** |
+| `modify_file` | Full-file replacement; refused for files too long to read in one go | **staged** |
 | `delete_file` | Remove a file | **staged** |
 | `create_folder` | `mkdir -p` on apply | **staged** |
 | `execute_shell` | Queue a command | **staged** |
@@ -163,8 +163,9 @@ This measures the text of the edits only, not a model's behaviour or the tokens 
 ## Safety rails
 
 - **Workspace jail** — every path resolves against the project root; `..` escapes throw.
-- **Exclusions** — `node_modules`, `.git`, `dist`, `build`, `.next`, `*.log`, and `.env*` are invisible to every tool.
+- **Exclusions** — `node_modules`, `.git`, `dist`, `build`, `.next`, `*.log`, and `.env*` are invisible to every tool, in any letter case.
 - **Read cap** — files over 1 MB are refused.
+- **One file, one diff** — on a case-insensitive disk, `App.ts` and `app.ts` are staged as the same file.
 - **Nothing is written early** — creates, edits, deletes and folders live in RAM until approved.
 - **Shell is queued, not run** — commands only execute after you approve them.
 - **Telegram is single-owner** — every update from a chat other than `TELEGRAM_OWNER_ID` is dropped.
@@ -178,7 +179,7 @@ This measures the text of the edits only, not a model's behaviour or the tokens 
 bun test
 ```
 
-206 tests, nothing to install — Bun's runner is built in. They concentrate on the
+222 tests, nothing to install — Bun's runner is built in. They concentrate on the
 places where a bug would be expensive rather than chasing coverage percentages:
 
 | Suite | Covers |
@@ -187,6 +188,7 @@ places where a bug would be expensive rather than chasing coverage percentages:
 | `modes/agent/edit-file.test.ts` | `edit_file`: staging and stacking, CRLF files, the errors the model sees |
 | `modes/agent/read-search.test.ts` | line ranges, the long-file first page, matching lines in search |
 | `modes/plan/step-prompt.test.ts` | what one plan step passes on to the next |
+| `modes/agent/path-case.test.ts` | two spellings of one path share one staged file and one diff |
 | `modes/agent/review-groups.test.ts` | how pending actions collapse into reviewable diffs |
 | `modes/agent/action-tracker.test.ts` | the action log and approval bookkeeping |
 | `tui/agent-stream.test.ts` | spinner handoff and tool-call rendering |
