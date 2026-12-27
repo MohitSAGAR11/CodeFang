@@ -14,8 +14,8 @@ const STATION_OF: Record<Phase, Station> = {
 };
 
 const CHIP_LABEL: Record<Phase, string> = {
-  idle: "modify_file",
-  model: "modify_file",
+  idle: "edit_file",
+  model: "edit_file",
   overlay: "staged",
   review: "staged",
   disk: "written",
@@ -104,7 +104,7 @@ export function OverlayDiagram() {
         <li className="station station-model" ref={station("model")}>
           <span className="station-name">model</span>
           <span className="station-note">Decides on an edit and calls a write tool.</span>
-          <code className="station-call">modify_file("src/backoff.ts", …)</code>
+          <code className="station-call">edit_file("src/backoff.ts", …)</code>
         </li>
         <li className="station station-overlay" ref={station("overlay")}>
           <span className="station-name">overlay <span className="station-tag">RAM</span></span>

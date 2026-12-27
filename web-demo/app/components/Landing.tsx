@@ -64,7 +64,7 @@ const TICKER_A = [
   ["list_files", ".", "8 entries"],
   ["read_file", "src/backoff.ts", "30 lines"],
   ["search_files", "**/*.ts", "4 matches"],
-  ["modify_file", "src/backoff.ts", "staged +4 −5"],
+  ["edit_file", "src/backoff.ts", "staged +4 −5"],
   ["create_file", "test/cap.test.ts", "staged +9"],
   ["review", "2 files", "waiting for you"],
 ];
@@ -200,7 +200,7 @@ export function Landing() {
             <br className="br-lg" /> Every edit lands in an in-memory overlay first.
             <br className="br-lg" /> You review the diff, file by file, and decide what's real.
           </p>
-          <p className="hero-trace">read_file · modify_file · staged · reviewed · written</p>
+          <p className="hero-trace">read_file · edit_file · staged · reviewed · written</p>
           <div className="hero-actions">
             <a className="btn btn-primary" href="#playground">Open the playground</a>
             <a className="btn btn-ghost" href="#overlay">How the overlay works</a>
